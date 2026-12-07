@@ -10,10 +10,17 @@ class SupportMessageCreate(BaseModel):
     body: str = Field(..., min_length=1, max_length=4000)
 
 
+class SupportAttachmentOut(BaseModel):
+    name: str
+    content_type: str
+    data_url: str
+
+
 class SupportMessageOut(BaseModel):
     id: int
     sender: str
     body: str
+    attachments: List[SupportAttachmentOut] = []
     created_at: datetime
 
     model_config = {"from_attributes": True}

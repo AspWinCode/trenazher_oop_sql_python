@@ -5,9 +5,11 @@
 """
 from __future__ import annotations
 
+import base64
+
 from typing import List, Optional
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, Query, UploadFile, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -32,6 +34,11 @@ from app.services import support_service
 router = APIRouter()
 
 _PREVIEW_LEN = 120
+_ALLOWED_ATTACHMENT_TYPES = {"image/png", "image/jpeg", "image/webp", "image/gif"}
+_MAX_ATTACHMENT_SIZE = 5 * 1024 * 1024
+_MAX_ATTACHMENTS = 5
+_MAX_TOTAL_ATTACHMENT_SIZE = 10 * 1024 * 1024
+_MAX_MESSAGE_LENGTH = 4000
 
 
 def _guard_not_guest(user: User) -> None:
@@ -59,10 +66,79 @@ async def send_message(
             detail="Слишком много сообщений. Подождите немного.",
         )
     text = body.body.strip()
+    if not text:
+        raise HTTPException(status_code=422, detail="Сообщение не может быть пустым")
     message = await support_service.post_student_message(db, user.id, text)
     # Email-алерт менеджерам — в фоне, не блокирует ответ и не ломает отправку.
     background_tasks.add_task(dispatch_support_alert, user.full_name or user.login, text)
     return message
+
+
+async def _save_student_message(
+    db: AsyncSession,
+    background_tasks: BackgroundTasks,
+    user: User,
+    text: str,
+    files: List[UploadFile],
+) -> SupportMessage:
+    _guard_not_guest(user)
+    allowed, _ = support_limiter.check("ratelimit:support:{}".format(user.id))
+    if not allowed:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Слишком много сообщений. Подождите немного.",
+        )
+
+    text = text.strip()
+    if len(text) > _MAX_MESSAGE_LENGTH:
+        raise HTTPException(status_code=422, detail="Сообщение не должно превышать 4000 символов")
+    if not text and not files:
+        raise HTTPException(status_code=422, detail="Сообщение или изображение обязательно")
+    if len(files) > _MAX_ATTACHMENTS:
+        raise HTTPException(status_code=400, detail=f"Можно прикрепить не более {_MAX_ATTACHMENTS} изображений")
+
+    attachments = []
+    total_size = 0
+    for file in files:
+        if file.content_type not in _ALLOWED_ATTACHMENT_TYPES:
+            raise HTTPException(status_code=400, detail="Разрешены только PNG, JPEG, WEBP и GIF")
+        data = await file.read()
+        total_size += len(data)
+        if len(data) > _MAX_ATTACHMENT_SIZE:
+            raise HTTPException(status_code=400, detail="Размер одного изображения не должен превышать 5 МБ")
+        if total_size > _MAX_TOTAL_ATTACHMENT_SIZE:
+            raise HTTPException(status_code=400, detail="Общий размер изображений не должен превышать 10 МБ")
+        valid_signature = {
+            "image/png": data.startswith(b"\x89PNG\r\n\x1a\n"),
+            "image/jpeg": data.startswith(b"\xff\xd8\xff"),
+            "image/gif": data.startswith((b"GIF87a", b"GIF89a")),
+            "image/webp": len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP",
+        }[file.content_type]
+        if not valid_signature:
+            raise HTTPException(status_code=400, detail="Файл не является корректным изображением")
+        encoded = base64.b64encode(data).decode("ascii")
+        attachments.append({
+            "name": file.filename or "image",
+            "content_type": file.content_type,
+            "data_url": f"data:{file.content_type};base64,{encoded}",
+        })
+
+    message = await support_service.post_student_message(
+        db, user.id, text, attachments=attachments
+    )
+    background_tasks.add_task(dispatch_support_alert, user.full_name or user.login, text or "Изображение")
+    return message
+
+
+@router.post("/support/messages/with-attachments", response_model=SupportMessageOut, status_code=201)
+async def send_message_with_attachments(
+    background_tasks: BackgroundTasks,
+    body: str = Form(""),
+    files: List[UploadFile] = File(default=[]),
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    return await _save_student_message(db, background_tasks, user, body, files)
 
 
 @router.get("/support/thread", response_model=Optional[SupportThreadOut])

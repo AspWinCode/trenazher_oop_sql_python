@@ -147,7 +147,12 @@ export default function AdminSupportPage() {
                           : 'bg-white text-dark-800 border border-surface-200 rounded-bl-sm'
                       }`}
                     >
-                      {m.body}
+                      {m.attachments?.map((attachment) => (
+                        <a key={`${m.id}-${attachment.name}`} href={attachment.data_url} target="_blank" rel="noreferrer" className="block mb-2 last:mb-0">
+                          <img src={attachment.data_url} alt={attachment.name} className="max-w-full max-h-64 rounded-lg object-contain" />
+                        </a>
+                      ))}
+                      {m.body && <div>{m.body}</div>}
                     </div>
                   </div>
                 ))}

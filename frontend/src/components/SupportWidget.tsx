@@ -10,6 +10,7 @@ export default function SupportWidget() {
   const [messages, setMessages] = useState<SupportMessage[]>([]);
   const [unread, setUnread] = useState(false);
   const [draft, setDraft] = useState('');
+  const [files, setFiles] = useState<File[]>([]);
   const [sending, setSending] = useState(false);
   const [loaded, setLoaded] = useState(false);
 
@@ -73,19 +74,20 @@ export default function SupportWidget() {
 
   const handleSend = useCallback(async () => {
     const body = draft.trim();
-    if (!body || sending) return;
+    if ((!body && !files.length) || sending) return;
     setSending(true);
     try {
-      const { data } = await supportApi.sendMessage(body);
+      const { data } = await supportApi.sendMessage(body, files);
       setMessages((prev) => [...prev, data]);
       setDraft('');
+      setFiles([]);
       scrollToBottom();
     } catch {
       /* ошибка отправки — оставляем черновик */
     } finally {
       setSending(false);
     }
-  }, [draft, sending, scrollToBottom]);
+  }, [draft, files, sending, scrollToBottom]);
 
   if (!enabled) return null;
 
@@ -138,14 +140,24 @@ export default function SupportWidget() {
                       : 'bg-white text-gray-800 border border-gray-200 rounded-bl-sm'
                   }`}
                 >
-                  {m.body}
+                      {m.attachments?.map((attachment) => (
+                        <a key={`${m.id}-${attachment.name}`} href={attachment.data_url} target="_blank" rel="noreferrer" className="block mb-2 last:mb-0">
+                          <img src={attachment.data_url} alt={attachment.name} className="max-w-full max-h-48 rounded-lg object-contain" />
+                        </a>
+                      ))}
+                      {m.body && <div>{m.body}</div>}
                 </div>
               </div>
             ))}
             <div ref={bottomRef} />
           </div>
 
-          <div className="p-2 border-t border-gray-200 bg-white flex items-end gap-2">
+          <div className="relative p-2 border-t border-gray-200 bg-white flex items-end gap-2">
+            {files.length > 0 && (
+              <div className="absolute bottom-full left-2 right-2 bg-white border border-gray-200 rounded-lg p-2 text-xs text-gray-600">
+                {files.map((file) => <div key={`${file.name}-${file.size}`}>{file.name}</div>)}
+              </div>
+            )}
             <textarea
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
@@ -157,9 +169,13 @@ export default function SupportWidget() {
               maxLength={4000}
               className="flex-1 resize-none rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-primary-500 max-h-24"
             />
+            <label className="shrink-0 w-9 h-9 rounded-lg border border-gray-300 text-gray-600 hover:bg-gray-50 flex items-center justify-center cursor-pointer" aria-label="Прикрепить изображения">
+              <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple className="hidden" onChange={(e) => setFiles(Array.from(e.target.files ?? []).slice(0, 5))} />
+              <span aria-hidden="true">📎</span>
+            </label>
             <button
               onClick={handleSend}
-              disabled={sending || !draft.trim()}
+              disabled={sending || (!draft.trim() && !files.length)}
               className="shrink-0 w-9 h-9 rounded-lg bg-primary-600 hover:bg-primary-500 disabled:opacity-40 text-white flex items-center justify-center transition-colors"
               aria-label="Отправить"
             >

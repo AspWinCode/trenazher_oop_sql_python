@@ -66,6 +66,43 @@ async def test_student_send_message_creates_thread(client: AsyncClient, student_
 
 
 @pytest.mark.asyncio
+async def test_student_can_send_image_attachment(client: AsyncClient, student_headers):
+    response = await client.post(
+        "/api/support/messages/with-attachments",
+        data={"body": "Скриншот ошибки"},
+        files={"files": ("error.png", b"\x89PNG\r\n\x1a\n", "image/png")},
+        headers=student_headers,
+    )
+    assert response.status_code == 201
+    data = response.json()
+    assert data["body"] == "Скриншот ошибки"
+    assert data["attachments"][0]["name"] == "error.png"
+    assert data["attachments"][0]["content_type"] == "image/png"
+    assert data["attachments"][0]["data_url"].startswith("data:image/png;base64,")
+
+
+@pytest.mark.asyncio
+async def test_student_cannot_upload_fake_image(client: AsyncClient, student_headers):
+    response = await client.post(
+        "/api/support/messages/with-attachments",
+        data={"body": "Файл"},
+        files={"files": ("fake.png", b"not-an-image", "image/png")},
+        headers=student_headers,
+    )
+    assert response.status_code == 400
+
+
+@pytest.mark.asyncio
+async def test_multipart_message_has_length_limit(client: AsyncClient, student_headers):
+    response = await client.post(
+        "/api/support/messages/with-attachments",
+        data={"body": "a" * 4001},
+        headers=student_headers,
+    )
+    assert response.status_code == 422
+
+
+@pytest.mark.asyncio
 async def test_guest_blocked(client: AsyncClient, guest_headers):
     resp = await client.post(
         "/api/support/messages", json={"body": "вопрос"}, headers=guest_headers
@@ -86,7 +123,7 @@ async def test_empty_body_rejected(client: AsyncClient, student_headers):
     resp = await client.post("/api/support/messages", json={"body": "   "}, headers=student_headers)
     # пустая строка после валидации длины (>=1) проходит схему, но это пробелы;
     # схема min_length=1 пропускает пробелы, поэтому проверяем что сервер не падает.
-    assert resp.status_code in (201, 422)
+    assert resp.status_code == 422
 
     too_long = "a" * 5000
     resp2 = await client.post("/api/support/messages", json={"body": too_long}, headers=student_headers)
