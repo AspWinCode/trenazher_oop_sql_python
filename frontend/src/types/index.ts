@@ -45,7 +45,14 @@ export interface SupportMessage {
   id: number;
   sender: 'student' | 'manager';
   body: string;
+  attachments: SupportAttachment[];
   created_at: string;
+}
+
+export interface SupportAttachment {
+  name: string;
+  content_type: string;
+  data_url: string;
 }
 
 export interface SupportThread {

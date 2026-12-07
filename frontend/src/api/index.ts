@@ -247,7 +247,15 @@ export const platformSettingsApi = {
 export const supportApi = {
   // студент
   getThread: () => api.get<SupportThread | null>('/support/thread'),
-  sendMessage: (body: string) => api.post<SupportMessage>('/support/messages', { body }),
+  sendMessage: (body: string, files: File[] = []) => {
+    if (!files.length) return api.post<SupportMessage>('/support/messages', { body });
+    const form = new FormData();
+    form.append('body', body);
+    files.forEach((file) => form.append('files', file));
+    return api.post<SupportMessage>('/support/messages/with-attachments', form, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+  },
   markRead: () => api.post('/support/thread/read'),
   // админ
   adminUnreadCount: () => api.get<{ unread: number }>('/admin/support/unread-count'),

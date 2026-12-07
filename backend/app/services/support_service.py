@@ -40,7 +40,7 @@ async def get_thread_with_messages(db: AsyncSession, user_id: int) -> SupportThr
 
 
 async def post_student_message(
-    db: AsyncSession, user_id: int, body: str
+    db: AsyncSession, user_id: int, body: str, attachments: list | None = None
 ) -> SupportMessage:
     """Студент пишет вопрос. Создаёт/переоткрывает тред, помечает непрочитанным
     для админа и сигналит в WS (живой бейдж у админов)."""
@@ -60,6 +60,7 @@ async def post_student_message(
         sender=SENDER_STUDENT,
         sender_user_id=user_id,
         body=body,
+        attachments=attachments or [],
     )
     db.add(message)
     await db.commit()
@@ -106,6 +107,7 @@ async def post_manager_reply(
                 "id": message.id,
                 "sender": message.sender,
                 "body": message.body,
+                "attachments": message.attachments or [],
                 "created_at": message.created_at,
             },
         }
