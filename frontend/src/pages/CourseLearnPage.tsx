@@ -88,7 +88,7 @@ function TaskSolver({
   isGuest?: boolean;
 }) {
   const {
-    task, code, setCode, interactiveAnswer, setInteractiveAnswer, history, hints, loading,
+    task, code, setCode, interactiveAnswer, setInteractiveAnswer, history, hints, loading, errorStatus,
     showHints, setShowHints, refreshHistory, refreshHints,
     draftSavedAt, clearDraft,
   } = useTaskData(taskId);
@@ -155,8 +155,14 @@ function TaskSolver({
         Загрузка задачи...
       </div>
     );
-  if (!task)
-    return <div className="flex items-center justify-center h-full text-red-500">Задача не найдена</div>;
+  if (!task) {
+    const message = errorStatus === 403
+      ? 'У вас нет доступа к этому курсу. Откройте его через учебную платформу.'
+      : errorStatus === 404
+        ? 'Задача недоступна: она удалена, не опубликована или больше не входит в курс.'
+        : 'Не удалось загрузить задачу. Проверьте подключение и повторите попытку.';
+    return <div className="flex items-center justify-center h-full text-center text-red-500 px-6">{message}</div>;
+  }
 
   const langMap: Record<string, string> = { sql_query: 'sql', cpp_io: 'cpp', js_io: 'javascript' };
   const lang = langMap[task.task_type] || 'python';

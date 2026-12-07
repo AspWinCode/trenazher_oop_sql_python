@@ -101,6 +101,15 @@ async def get_course_tree(
         raise HTTPException(status_code=404, detail="Course not found")
     if user.is_guest and not await _guest_course_allowed(db, course_id):
         raise HTTPException(status_code=404, detail="Course not found")
+    if user.role == "student":
+        enrollment = await db.execute(
+            select(UserCourseEnrollment.id).where(
+                UserCourseEnrollment.user_id == user.id,
+                UserCourseEnrollment.course_id == course_id,
+            )
+        )
+        if enrollment.scalar_one_or_none() is None:
+            raise HTTPException(status_code=403, detail="Нет доступа к этому курсу")
     r2 = await db.execute(
         select(CourseNode)
         .options(

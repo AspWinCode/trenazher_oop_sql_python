@@ -14,6 +14,7 @@ from app.models.course import Course, CourseStatus
 from app.models.course_node import CourseNode, CourseNodeStatus
 from app.models.course_node_task import CourseNodeTask
 from app.models.user import User
+from app.models.user_course_enrollment import UserCourseEnrollment
 from app.models.user_course_node_task_progress import UserCourseNodeTaskProgress
 from app.models.user_course_progress import UserCourseProgress
 from app.schemas.course_hierarchy import (
@@ -58,16 +59,35 @@ def _build_student_node_tree(node: CourseNode) -> CourseNodeTreeOut:
 # Endpoints
 # ---------------------------------------------------------------------------
 
+async def _ensure_student_course_access(
+    db: AsyncSession,
+    user: User,
+    course_id: int,
+) -> None:
+    """Keep the course tree and task access checks consistent."""
+    if user.role != "student" or user.is_guest:
+        return
+    enrolled = await db.execute(
+        select(UserCourseEnrollment.id).where(
+            UserCourseEnrollment.user_id == user.id,
+            UserCourseEnrollment.course_id == course_id,
+        )
+    )
+    if enrolled.scalar_one_or_none() is None:
+        raise HTTPException(status_code=403, detail="Нет доступа к этому курсу")
+
 @router.get("/courses/{course_id}/tree", response_model=List[CourseNodeTreeOut])
 async def student_get_course_tree(
     course_id: int,
     db: AsyncSession = Depends(get_db),
+    user: User = Depends(get_current_user),
 ):
     """Дерево узлов курса (только опубликованные) для студента."""
     r_course = await db.execute(select(Course).where(Course.id == course_id))
     course = r_course.scalar_one_or_none()
     if not course or course.status != CourseStatus.published:
         raise HTTPException(status_code=404, detail="Course not found")
+    await _ensure_student_course_access(db, user, course_id)
 
     r = await db.execute(
         select(CourseNode)
@@ -138,6 +158,7 @@ async def student_get_node_tasks_with_progress(
     node = r_node.scalar_one_or_none()
     if not node or node.status != CourseNodeStatus.published:
         raise HTTPException(status_code=404, detail="Node not found")
+    await _ensure_student_course_access(db, user, node.course_id)
 
     r_tasks = await db.execute(
         select(CourseNodeTask)

@@ -494,10 +494,12 @@ class TestLegacyCourseTree:
 
     @pytest.mark.asyncio
     async def test_student_sees_only_published_nodes_in_tree(
-        self, client: AsyncClient, admin_headers, student_headers
+        self, client: AsyncClient, admin_headers, student_headers,
+        db: AsyncSession, student_user,
     ):
         """Студент видит в дереве только опубликованные узлы."""
         course = await _create_course(client, admin_headers, status="published")
+        await enroll(db, student_user, course["id"])
 
         await client.post(
             f"/api/admin/courses/{course['id']}/nodes",
@@ -524,3 +526,30 @@ class TestLegacyCourseTree:
         course = await _create_course(client, admin_headers, status="draft")
         resp = await client.get(f"/api/courses/{course['id']}/tree", headers=student_headers)
         assert resp.status_code == 404
+
+
+class TestStudentCourseTreeAccess:
+
+    @pytest.mark.asyncio
+    async def test_student_without_enrollment_cannot_load_student_tree(
+        self, client: AsyncClient, admin_headers, student_headers
+    ):
+        course = await _create_course(client, admin_headers, title="Published access", status="published")
+        response = await client.get(
+            f"/api/courses/{course['id']}/tree",
+            headers=student_headers,
+        )
+        assert response.status_code == 403
+
+    @pytest.mark.asyncio
+    async def test_enrolled_student_can_load_student_tree(
+        self, client: AsyncClient, admin_headers, student_headers,
+        db: AsyncSession, student_user,
+    ):
+        course = await _create_course(client, admin_headers, title="Enrolled access", status="published")
+        await enroll(db, student_user, course["id"])
+        response = await client.get(
+            f"/api/courses/{course['id']}/tree",
+            headers=student_headers,
+        )
+        assert response.status_code == 200

@@ -55,6 +55,7 @@ export function useTaskData(taskId?: string) {
   const [history, setHistory] = useState<Submission[]>([]);
   const [hints, setHints] = useState<TaskHint[]>([]);
   const [loading, setLoading] = useState(true);
+  const [errorStatus, setErrorStatus] = useState<number | null>(null);
   const [showHints, setShowHints] = useState(false);
   const [draftSavedAt, setDraftSavedAt] = useState<Date | null>(null);
 
@@ -135,6 +136,7 @@ export function useTaskData(taskId?: string) {
     }
 
     setLoading(true);
+    setErrorStatus(null);
 
     tasksApi.get(id)
       .then(({ data }) => {
@@ -156,6 +158,10 @@ export function useTaskData(taskId?: string) {
           setCode(resolveInitialCode(data.task_type));
         }
       })
+      .catch((error: { response?: { status?: number } }) => {
+        setTask(null);
+        setErrorStatus(error.response?.status ?? null);
+      })
       .finally(() => setLoading(false));
 
     refreshHistory(id);
@@ -171,6 +177,7 @@ export function useTaskData(taskId?: string) {
     history,
     hints,
     loading,
+    errorStatus,
     showHints,
     setShowHints,
     refreshHistory,
