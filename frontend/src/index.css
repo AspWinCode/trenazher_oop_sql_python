@@ -482,12 +482,16 @@ body.guest-tour-active .sf-demo-banner {
   outline-offset: 3px;
 }
 
+/* Не перекрывать нижнюю панель навигации в тренажёре. */
+.sf-support-widget { bottom: 88px; }
+
 @keyframes sf-demo-banner-show {
   from { opacity: 0; transform: translateY(18px); }
   to   { opacity: 1; transform: translateY(0); }
 }
 
 @media (max-width: 480px) {
+  .sf-support-widget { bottom: 76px; right: 12px; }
   .sf-demo-banner {
     right: 12px;
     bottom: 12px;
