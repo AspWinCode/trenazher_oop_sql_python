@@ -17,6 +17,7 @@ from app.models.user import User
 from app.models.user_course_enrollment import UserCourseEnrollment
 from app.models.user_course_node_task_progress import UserCourseNodeTaskProgress
 from app.models.user_course_progress import UserCourseProgress
+from app.models.task import TaskStatus
 from app.schemas.course_hierarchy import (
     CourseNodeTreeOut,
     UserCourseProgressOut,
@@ -37,7 +38,10 @@ def _build_student_node_tree(node: CourseNode) -> CourseNodeTreeOut:
         c for c in sorted(node.children, key=lambda n: n.sort_order)
         if c.status == CourseNodeStatus.published
     ]
-    task_count = len(node.node_tasks)
+    task_count = sum(
+        1 for nt in node.node_tasks
+        if nt.task is not None and nt.task.status == TaskStatus.published
+    )
     has_children = len(published_children) > 0
     return CourseNodeTreeOut(
         id=node.id,
@@ -93,10 +97,13 @@ async def student_get_course_tree(
         select(CourseNode)
         .options(
             selectinload(CourseNode.node_tasks),
+            selectinload(CourseNode.node_tasks).selectinload(CourseNodeTask.task),
             selectinload(CourseNode.children).options(
                 selectinload(CourseNode.node_tasks),
+                selectinload(CourseNode.node_tasks).selectinload(CourseNodeTask.task),
                 selectinload(CourseNode.children).options(
                     selectinload(CourseNode.node_tasks),
+                    selectinload(CourseNode.node_tasks).selectinload(CourseNodeTask.task),
                     selectinload(CourseNode.children).selectinload(CourseNode.node_tasks),
                 ),
             ),
@@ -166,7 +173,10 @@ async def student_get_node_tasks_with_progress(
         .where(CourseNodeTask.node_id == node_id)
         .order_by(CourseNodeTask.sort_order, CourseNodeTask.id)
     )
-    node_tasks = r_tasks.scalars().all()
+    node_tasks = [
+        nt for nt in r_tasks.scalars().all()
+        if nt.task is not None and nt.task.status == TaskStatus.published
+    ]
 
     if not node_tasks:
         return []

@@ -1,5 +1,6 @@
 import { ExerciseRegistry } from '../registry';
 import type { MechanicAnswer, MechanicConfig } from '../types';
+import ExerciseErrorBoundary from './ExerciseErrorBoundary';
 
 interface Props {
   mechanic: string | null | undefined;
@@ -16,11 +17,13 @@ export default function ExerciseRenderer({ mechanic, config, value, onAnswerChan
   }
   const { Renderer } = entry;
   return (
-    <Renderer
-      config={config as MechanicConfig}
-      value={value as MechanicAnswer | undefined}
-      onAnswerChange={onAnswerChange as (answer: MechanicAnswer) => void}
-      disabled={disabled}
-    />
+    <ExerciseErrorBoundary mechanic={mechanic}>
+      <Renderer
+        config={config as MechanicConfig}
+        value={value as MechanicAnswer | undefined}
+        onAnswerChange={onAnswerChange as (answer: MechanicAnswer) => void}
+        disabled={disabled}
+      />
+    </ExerciseErrorBoundary>
   );
 }

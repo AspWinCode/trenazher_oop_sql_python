@@ -13,6 +13,8 @@ from app.models.course import Course, CourseStatus
 from app.models.course_node import CourseNode, CourseNodeStatus
 from app.models.module import Module
 from app.models.submodule import Submodule
+from app.models.course_node_task import CourseNodeTask
+from app.models.task import TaskStatus
 from app.models.user import User
 from app.models.user_course_enrollment import UserCourseEnrollment
 from app.schemas.course import (
@@ -46,6 +48,10 @@ def _build_node_tree(node: CourseNode, student: bool = False) -> CourseNodeTreeO
     children = sorted(node.children, key=lambda n: n.sort_order)
     if student:
         children = [c for c in children if c.status == CourseNodeStatus.published]
+    visible_task_count = (
+        sum(1 for nt in node.node_tasks if nt.task is not None and nt.task.status == TaskStatus.published)
+        if student else len(node.node_tasks)
+    )
     return CourseNodeTreeOut(
         id=node.id,
         course_id=node.course_id,
@@ -55,7 +61,7 @@ def _build_node_tree(node: CourseNode, student: bool = False) -> CourseNodeTreeO
         sort_order=node.sort_order,
         status=node.status,
         has_children=len(children) > 0,
-        task_count=len(node.node_tasks),
+        task_count=visible_task_count,
         can_attach_tasks=False,
         can_create_children=False,
         children=[_build_node_tree(c, student=student) for c in children],
@@ -114,10 +120,13 @@ async def get_course_tree(
         select(CourseNode)
         .options(
             selectinload(CourseNode.node_tasks),
+            selectinload(CourseNode.node_tasks).selectinload(CourseNodeTask.task),
             selectinload(CourseNode.children).options(
                 selectinload(CourseNode.node_tasks),
+                selectinload(CourseNode.node_tasks).selectinload(CourseNodeTask.task),
                 selectinload(CourseNode.children).options(
                     selectinload(CourseNode.node_tasks),
+                    selectinload(CourseNode.node_tasks).selectinload(CourseNodeTask.task),
                     selectinload(CourseNode.children).selectinload(CourseNode.node_tasks),
                 ),
             ),
