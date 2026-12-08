@@ -183,6 +183,21 @@ async def test_matching_grading_full_and_partial(client: AsyncClient, admin_head
 
 
 @pytest.mark.asyncio
+async def test_matching_grading_is_independent_of_display_order(client: AsyncClient, admin_headers, student_headers):
+    """Matching answers are ID pairs, so permutation of both columns must not matter."""
+    task = await _create_interactive_task(client, admin_headers, "matching", MATCHING_CONFIG)
+
+    response = await client.post(
+        "/api/submissions",
+        json={"task_id": task["id"], "answer_data": {"pairs": [["l2", "r2"], ["l1", "r1"]]}},
+        headers=student_headers,
+    )
+
+    assert response.json()["verdict"] == "AC"
+    assert response.json()["score"] == 1.0
+
+
+@pytest.mark.asyncio
 async def test_ordering_grading(client: AsyncClient, admin_headers, student_headers):
     task = await _create_interactive_task(client, admin_headers, "ordering", ORDERING_CONFIG)
 

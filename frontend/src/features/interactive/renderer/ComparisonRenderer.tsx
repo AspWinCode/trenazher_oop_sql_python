@@ -19,32 +19,33 @@ function Side({
     <div
       className="relative w-full rounded-lg overflow-hidden border border-surface-200"
       style={{
-        aspectRatio: '4 / 3',
-        backgroundImage: imageUrl ? `url(${imageUrl})` : undefined,
+        aspectRatio: imageUrl ? undefined : '4 / 3',
         backgroundColor: imageUrl ? undefined : '#f1f5f9',
-        backgroundSize: 'cover',
-        backgroundPosition: 'center',
       }}
     >
-      {regions
-        .filter((r) => r.side === side)
-        .map((region) => (
-          <button
-            key={region.id}
-            type="button"
-            disabled={disabled}
-            onClick={() => onToggle(region.id)}
-            className={`absolute border-2 rounded ${
-              selected.has(region.id) ? 'border-primary-500 bg-primary-500/30' : 'border-white/70 bg-white/10 hover:bg-white/20'
-            }`}
-            style={{
-              left: `${region.x * 100}%`,
-              top: `${region.y * 100}%`,
-              width: `${region.width * 100}%`,
-              height: `${region.height * 100}%`,
-            }}
-          />
-        ))}
+      {imageUrl && <img src={imageUrl} alt={`Изображение ${side === 'left' ? 'слева' : 'справа'}`} className="block w-full h-auto" />}
+      <div className="absolute inset-0">
+        {regions
+          .filter((r) => r.side === side)
+          .map((region) => (
+            <button
+              key={region.id}
+              type="button"
+              disabled={disabled}
+              onClick={() => onToggle(region.id)}
+              aria-label={`Область ${region.id}`}
+              className={`absolute border-2 rounded ${
+                selected.has(region.id) ? 'border-primary-500 bg-primary-500/30' : 'border-white/70 bg-white/10 hover:bg-white/20'
+              }`}
+              style={{
+                left: `${region.x * 100}%`,
+                top: `${region.y * 100}%`,
+                width: `${region.width * 100}%`,
+                height: `${region.height * 100}%`,
+              }}
+            />
+          ))}
+      </div>
     </div>
   );
 }

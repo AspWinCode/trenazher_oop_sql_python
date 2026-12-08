@@ -16,6 +16,7 @@ from app.models.user_course_node_task_progress import (
     UserCourseNodeTaskProgress,
 )
 from app.models.user_course_progress import UserCourseProgress
+from app.models.task import Task, TaskStatus
 
 
 async def mark_task_completed_in_courses(
@@ -111,7 +112,7 @@ async def recalculate_course_progress(
         r_total = await db.execute(
             select(func.count(CourseNodeTask.id)).where(
                 CourseNodeTask.node_id.in_(leaf_node_ids),
-            )
+            ).join(Task, Task.id == CourseNodeTask.task_id).where(Task.status == TaskStatus.published)
         )
         total_tasks_count = int(r_total.scalar() or 0)
 
@@ -123,7 +124,7 @@ async def recalculate_course_progress(
         r_node_tasks = await db.execute(
             select(CourseNodeTask.id).where(
                 CourseNodeTask.node_id.in_(leaf_node_ids),
-            )
+            ).join(Task, Task.id == CourseNodeTask.task_id).where(Task.status == TaskStatus.published)
         )
         node_task_ids: Iterable[int] = [row[0] for row in r_node_tasks.fetchall()]
         if not node_task_ids:
