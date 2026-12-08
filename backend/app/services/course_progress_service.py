@@ -16,7 +16,7 @@ from app.models.user_course_node_task_progress import (
     UserCourseNodeTaskProgress,
 )
 from app.models.user_course_progress import UserCourseProgress
-from app.models.task import Task, TaskStatus
+from app.services.course_task_visibility import is_usable_published_task
 
 
 async def mark_task_completed_in_courses(
@@ -110,23 +110,19 @@ async def recalculate_course_progress(
         total_tasks_count = 0
     else:
         r_total = await db.execute(
-            select(func.count(CourseNodeTask.id)).where(
-                CourseNodeTask.node_id.in_(leaf_node_ids),
-            ).join(Task, Task.id == CourseNodeTask.task_id).where(Task.status == TaskStatus.published)
+            select(CourseNodeTask)
+            .options(selectinload(CourseNodeTask.task))
+            .where(CourseNodeTask.node_id.in_(leaf_node_ids))
         )
-        total_tasks_count = int(r_total.scalar() or 0)
+        usable_node_tasks = [nt for nt in r_total.scalars().all() if is_usable_published_task(nt.task)]
+        total_tasks_count = len(usable_node_tasks)
 
     if total_tasks_count == 0:
         completed_tasks_count = 0
         progress_percent = 0.0
     else:
         # Находим все node_tasks по этим leaf-узлам
-        r_node_tasks = await db.execute(
-            select(CourseNodeTask.id).where(
-                CourseNodeTask.node_id.in_(leaf_node_ids),
-            ).join(Task, Task.id == CourseNodeTask.task_id).where(Task.status == TaskStatus.published)
-        )
-        node_task_ids: Iterable[int] = [row[0] for row in r_node_tasks.fetchall()]
+        node_task_ids: Iterable[int] = [nt.id for nt in usable_node_tasks]
         if not node_task_ids:
             completed_tasks_count = 0
             progress_percent = 0.0

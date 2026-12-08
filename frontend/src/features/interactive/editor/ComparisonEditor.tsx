@@ -54,6 +54,7 @@ export default function ComparisonEditor({ config, onChange }: EditorProps<Compa
             <input type="checkbox" checked={cfg.correct_region_ids.includes(r.id)} onChange={() => toggleCorrect(r.id)} />
             верно
           </label>
+          <input type="text" value={r.label ?? ''} onChange={(e) => updateRegion(r.id, { label: e.target.value })} placeholder="Название зоны" className="border border-surface-300 rounded px-2 py-1 text-sm" />
           <select value={r.side} onChange={(e) => updateRegion(r.id, { side: e.target.value as 'left' | 'right' })} className="border border-surface-300 rounded px-2 py-1 text-sm">
             <option value="left">слева</option>
             <option value="right">справа</option>

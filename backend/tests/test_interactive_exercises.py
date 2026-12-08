@@ -198,6 +198,24 @@ async def test_matching_grading_is_independent_of_display_order(client: AsyncCli
 
 
 @pytest.mark.asyncio
+async def test_matching_grading_accepts_the_same_saved_answer_again(client: AsyncClient, admin_headers, student_headers):
+    """A saved UI answer can be submitted repeatedly without position-based grading."""
+    config = {
+        "left": [{"id": f"l{i}", "text": f"L{i}"} for i in range(6)],
+        "right": [{"id": f"r{i}", "text": f"R{i}"} for i in range(6)],
+        "correct_pairs": [[f"l{i}", f"r{i}"] for i in range(6)],
+    }
+    task = await _create_interactive_task(client, admin_headers, "matching", config)
+    answer = {"pairs": [["l2", "r2"], ["l5", "r5"], ["l0", "r0"], ["l3", "r3"], ["l1", "r1"], ["l4", "r4"]]}
+
+    first = await client.post("/api/submissions", json={"task_id": task["id"], "answer_data": answer}, headers=student_headers)
+    second = await client.post("/api/submissions", json={"task_id": task["id"], "answer_data": answer}, headers=student_headers)
+
+    assert first.json()["verdict"] == "AC"
+    assert second.json()["verdict"] == "AC"
+
+
+@pytest.mark.asyncio
 async def test_ordering_grading(client: AsyncClient, admin_headers, student_headers):
     task = await _create_interactive_task(client, admin_headers, "ordering", ORDERING_CONFIG)
 

@@ -337,6 +337,7 @@ export interface ParameterAdjustmentAnswer {
 // --- hotspot ---
 export interface HotspotRegion {
   id: string;
+  label?: string;
   x: number;
   y: number;
   width: number;
@@ -428,6 +429,7 @@ export interface SimulationAnswer {
 // --- comparison ---
 export interface ComparisonRegion {
   id: string;
+  label?: string;
   side: 'left' | 'right';
   x: number;
   y: number;
