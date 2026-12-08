@@ -97,7 +97,7 @@ export default function SupportWidget() {
       {!open && (
         <button
           onClick={handleOpen}
-          className="fixed bottom-5 right-5 z-50 w-14 h-14 rounded-full bg-primary-600 hover:bg-primary-500 text-white shadow-lg flex items-center justify-center transition-colors"
+          className="sf-support-widget fixed right-5 z-50 w-14 h-14 rounded-full bg-primary-600 hover:bg-primary-500 text-white shadow-lg flex items-center justify-center transition-colors"
           aria-label="Поддержка"
         >
           <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
@@ -111,7 +111,7 @@ export default function SupportWidget() {
 
       {/* Панель */}
       {open && (
-        <div className="fixed bottom-5 right-5 z-50 w-[22rem] max-w-[calc(100vw-2.5rem)] h-[28rem] max-h-[calc(100vh-2.5rem)] bg-white rounded-xl shadow-2xl flex flex-col overflow-hidden border border-gray-200">
+        <div className="sf-support-widget fixed right-5 z-50 w-[22rem] max-w-[calc(100vw-2.5rem)] h-[28rem] max-h-[calc(100vh-2.5rem)] bg-white rounded-xl shadow-2xl flex flex-col overflow-hidden border border-gray-200">
           <div className="bg-primary-600 text-white px-4 py-3 flex items-center justify-between">
             <div>
               <div className="font-semibold text-sm">Поддержка</div>
