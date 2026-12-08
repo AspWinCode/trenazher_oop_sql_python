@@ -18,8 +18,20 @@ def _task(**kwargs):
     return Task(title="test", **values)
 
 
-def test_hides_malformed_interactive_task():
+def test_keeps_legacy_config_visible_when_mechanic_is_supported():
     task = _task(interactive_config={"mode": "single"})
+
+    assert is_usable_published_task(task) is True
+
+
+def test_hides_interactive_task_without_config():
+    task = _task(interactive_config=None)
+
+    assert is_usable_published_task(task) is False
+
+
+def test_hides_task_with_unknown_mechanic():
+    task = _task(mechanic="not_a_mechanic")
 
     assert is_usable_published_task(task) is False
 
