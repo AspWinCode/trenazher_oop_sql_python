@@ -28,14 +28,14 @@ export default function HotspotRenderer({
         <img src={config.image_url} alt="Изображение задания" className="block w-full h-auto" />
       )}
       <div className="absolute inset-0">
-        {config.regions.map((region) => (
+        {config.regions.map((region, index) => (
           <button
             key={region.id}
             type="button"
             disabled={disabled}
             onClick={() => toggle(region.id)}
             title={region.id}
-            aria-label={`Область ${region.id}`}
+            aria-label={region.label || `Область ${index + 1}`}
             className={`absolute border-2 rounded ${
               selected.has(region.id) ? 'border-primary-500 bg-primary-500/30' : 'border-white/70 bg-white/10 hover:bg-white/20'
             }`}

@@ -27,13 +27,13 @@ function Side({
       <div className="absolute inset-0">
         {regions
           .filter((r) => r.side === side)
-          .map((region) => (
+          .map((region, index) => (
             <button
               key={region.id}
               type="button"
               disabled={disabled}
               onClick={() => onToggle(region.id)}
-              aria-label={`Область ${region.id}`}
+              aria-label={region.label || `Область ${index + 1}`}
               className={`absolute border-2 rounded ${
                 selected.has(region.id) ? 'border-primary-500 bg-primary-500/30' : 'border-white/70 bg-white/10 hover:bg-white/20'
               }`}

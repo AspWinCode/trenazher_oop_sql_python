@@ -17,7 +17,7 @@ from app.models.user import User
 from app.models.user_course_enrollment import UserCourseEnrollment
 from app.models.user_course_node_task_progress import UserCourseNodeTaskProgress
 from app.models.user_course_progress import UserCourseProgress
-from app.models.task import TaskStatus
+from app.services.course_task_visibility import is_usable_published_task
 from app.schemas.course_hierarchy import (
     CourseNodeTreeOut,
     UserCourseProgressOut,
@@ -40,7 +40,7 @@ def _build_student_node_tree(node: CourseNode) -> CourseNodeTreeOut:
     ]
     task_count = sum(
         1 for nt in node.node_tasks
-        if nt.task is not None and nt.task.status == TaskStatus.published
+        if is_usable_published_task(nt.task)
     )
     has_children = len(published_children) > 0
     return CourseNodeTreeOut(
@@ -175,7 +175,7 @@ async def student_get_node_tasks_with_progress(
     )
     node_tasks = [
         nt for nt in r_tasks.scalars().all()
-        if nt.task is not None and nt.task.status == TaskStatus.published
+        if is_usable_published_task(nt.task)
     ]
 
     if not node_tasks:

@@ -14,7 +14,7 @@ from app.models.course_node import CourseNode, CourseNodeStatus
 from app.models.module import Module
 from app.models.submodule import Submodule
 from app.models.course_node_task import CourseNodeTask
-from app.models.task import TaskStatus
+from app.services.course_task_visibility import is_usable_published_task
 from app.models.user import User
 from app.models.user_course_enrollment import UserCourseEnrollment
 from app.schemas.course import (
@@ -49,7 +49,7 @@ def _build_node_tree(node: CourseNode, student: bool = False) -> CourseNodeTreeO
     if student:
         children = [c for c in children if c.status == CourseNodeStatus.published]
     visible_task_count = (
-        sum(1 for nt in node.node_tasks if nt.task is not None and nt.task.status == TaskStatus.published)
+        sum(1 for nt in node.node_tasks if is_usable_published_task(nt.task))
         if student else len(node.node_tasks)
     )
     return CourseNodeTreeOut(
