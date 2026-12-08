@@ -60,6 +60,14 @@ def strip_answer_fields(mechanic: str | None, config: Any) -> Any:
         ]
         return public
 
+    if mechanic == "pattern_completion":
+        # The renderer needs the number of answer fields, but exposing
+        # next_values would reveal the solution in the browser.
+        public["answer_count"] = len(config.get("next_values") or [])
+        public.pop("next_values", None)
+        public.pop("alternate_answers", None)
+        return public
+
     for key in _TOP_LEVEL_ANSWER_KEYS.get(mechanic, []):
         public.pop(key, None)
     return public

@@ -174,7 +174,8 @@ export interface MultiSelectElementsAnswer {
 // --- pattern_completion ---
 export interface PatternCompletionConfig {
   sequence_shown: string[];
-  next_values: string[];
+  next_values?: string[];
+  answer_count?: number;
   input_mode: 'text' | 'number';
   tolerance?: number;
   alternate_answers?: string[][];

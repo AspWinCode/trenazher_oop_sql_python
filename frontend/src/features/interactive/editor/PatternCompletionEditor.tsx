@@ -22,7 +22,7 @@ export default function PatternCompletionEditor({ config, onChange }: EditorProp
         <label className="text-sm font-medium block mb-1">Правильное продолжение (через запятую)</label>
         <input
           type="text"
-          defaultValue={cfg.next_values.join(', ')}
+          defaultValue={(cfg.next_values ?? []).join(', ')}
           onBlur={(e) => onChange({ ...cfg, next_values: splitCsv(e.target.value) })}
           placeholder="10, 12"
           className="w-full border border-surface-300 rounded px-2 py-1 text-sm"
