@@ -6,7 +6,8 @@ export default function PatternCompletionRenderer({
   onAnswerChange,
   disabled,
 }: RendererProps<PatternCompletionConfig, PatternCompletionAnswer>) {
-  const values = value?.values ?? config.next_values.map(() => '');
+  const answerCount = config.answer_count ?? config.next_values?.length ?? 0;
+  const values = value?.values ?? Array.from({ length: answerCount }, () => '');
 
   const setValue = (index: number, v: string) => {
     const next = [...values];
@@ -22,7 +23,7 @@ export default function PatternCompletionRenderer({
             {v}
           </span>
         ))}
-        {config.next_values.map((_, i) => (
+        {Array.from({ length: answerCount }, (_, i) => (
           <input
             key={i}
             type={config.input_mode === 'number' ? 'number' : 'text'}

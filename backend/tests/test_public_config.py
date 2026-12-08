@@ -71,6 +71,22 @@ def test_strip_answer_fields_keeps_renderable_hides_answer():
             assert key in config, f"test bug: '{key}' missing from {mechanic} fixture"
 
 
+def test_pattern_completion_keeps_answer_field_count_without_leaking_values():
+    config = {
+        "sequence_shown": ["1", "2"],
+        "next_values": ["3", "4"],
+        "alternate_answers": [["three", "four"]],
+        "input_mode": "text",
+    }
+
+    public = strip_answer_fields("pattern_completion", config)
+
+    assert public["answer_count"] == 2
+    assert "next_values" not in public
+    assert "alternate_answers" not in public
+    assert public["sequence_shown"] == ["1", "2"]
+
+
 def test_strip_answer_fields_fill_blanks_per_blank():
     config = {
         "template": "{{a}}",
