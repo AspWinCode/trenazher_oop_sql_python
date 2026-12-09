@@ -107,7 +107,7 @@ async def get_course_tree(
         raise HTTPException(status_code=404, detail="Course not found")
     if user.is_guest and not await _guest_course_allowed(db, course_id):
         raise HTTPException(status_code=404, detail="Course not found")
-    if user.role == "student":
+    if user.role == "student" and not user.is_guest:
         enrollment = await db.execute(
             select(UserCourseEnrollment.id).where(
                 UserCourseEnrollment.user_id == user.id,

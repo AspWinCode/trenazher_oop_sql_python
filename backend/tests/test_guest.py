@@ -124,6 +124,34 @@ async def test_guest_sees_only_allowed_courses(client: AsyncClient, admin_header
     assert titles == ["Allowed"]
 
 
+@pytest.mark.asyncio
+async def test_guest_can_open_allowed_course_tree_without_enrollment(
+    client: AsyncClient, admin_headers
+):
+    allowed_id, task_ids = await _create_published_course_with_tasks(
+        client, admin_headers, 2, title="Demo with tasks"
+    )
+    hidden_id, _ = await _create_published_course_with_tasks(
+        client, admin_headers, 1, title="Hidden course"
+    )
+    await _set_guest_config(
+        client, admin_headers, enabled=True, task_limit=1, course_ids=[allowed_id]
+    )
+    headers, _ = await _guest_headers(client)
+
+    tree = await client.get(f"/api/courses/{allowed_id}/tree", headers=headers)
+    assert tree.status_code == 200, tree.text
+    assert len(tree.json()) == 1
+    node_id = tree.json()[0]["id"]
+
+    tasks = await client.get(f"/api/nodes/{node_id}/tasks", headers=headers)
+    assert tasks.status_code == 200, tasks.text
+    assert [task["task_id"] for task in tasks.json()] == task_ids
+
+    hidden_tree = await client.get(f"/api/courses/{hidden_id}/tree", headers=headers)
+    assert hidden_tree.status_code == 404
+
+
 # --- Лимит задач при отправке ---
 
 @pytest.mark.asyncio
