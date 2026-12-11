@@ -56,8 +56,30 @@ async def list_tasks(
         q = q.where(Task.submodule_id == submodule_id)
     if task_type is not None:
         q = q.where(Task.task_type == task_type)
+    # Гость видит первые N опубликованных задач каждого разрешённого курса.
+    if user.is_guest:
+        from app.services.guest_service import get_guest_config, ordered_course_task_ids
+
+        config = await get_guest_config(db)
+        allowed_task_ids: set[int] = set()
+        if config["enabled"] and config["task_limit"] > 0:
+            for course_id in config["course_ids"]:
+                published_course = await db.execute(
+                    select(Course.id).where(
+                        Course.id == course_id,
+                        Course.status == CourseStatus.published,
+                    )
+                )
+                if published_course.scalar_one_or_none() is None:
+                    continue
+                course_task_ids = await ordered_course_task_ids(db, course_id)
+                allowed_task_ids.update(course_task_ids[: config["task_limit"]])
+        q = q.where(
+            Task.status == TaskStatus.published,
+            Task.id.in_(allowed_task_ids),
+        )
     # Студенты видят только опубликованные задачи из курсов, к которым у них есть доступ
-    if user.role != "admin":
+    elif user.role != "admin":
         q = q.where(Task.status == TaskStatus.published)
         # Подзапрос: id задач, привязанных к курсам, в которые зачислен пользователь
         enrolled_task_ids = (
