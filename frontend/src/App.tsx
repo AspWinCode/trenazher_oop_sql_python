@@ -26,12 +26,14 @@ import PaymentSuccessPage from './pages/PaymentSuccessPage';
 import PaymentFailPage from './pages/PaymentFailPage';
 import GcAuthPage from './pages/GcAuthPage';
 import AmoRedirectPage from './pages/AmoRedirectPage';
+import GuestEntryPage from './pages/GuestEntryPage';
 
 export default function App() {
   return (
     <GcAutoLogin>
     <Routes>
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/demo" element={<GuestEntryPage />} />
       <Route path="/gc" element={<GcAuthPage />} />
       <Route path="/amocrm/redirect" element={<AmoRedirectPage />} />
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
