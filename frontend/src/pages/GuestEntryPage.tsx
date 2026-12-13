@@ -16,7 +16,7 @@ export default function GuestEntryPage() {
     try {
       const { data } = await authApi.guestLogin();
       setAuth(data.token, data.refresh_token, data.user);
-      navigate('/tasks', { replace: true });
+      navigate('/courses', { replace: true });
     } catch (err: any) {
       setError(err.response?.data?.detail || 'Не удалось войти в демо-режим. Попробуйте ещё раз.');
     } finally {
