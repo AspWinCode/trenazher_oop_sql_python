@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { progressApi, submissionsApi, tasksApi } from '../../../api';
 import { useAuthStore } from '../../../store/auth';
 import type { Submission, Task, TaskHint } from '../../../types';
@@ -34,6 +34,13 @@ function answerStorageKey(userId: number | undefined, taskId: number) {
 export function useTaskData(taskId?: string) {
   const userId = useAuthStore((s) => s.user?.id);
   const isGuest = useAuthStore((s) => s.user?.is_guest ?? false);
+  const scope = useMemo(() => ({}), [taskId, userId, isGuest]);
+  const activeScope = useRef<object | null>(null);
+  useLayoutEffect(() => {
+    activeScope.current = scope;
+    return () => { if (activeScope.current === scope) activeScope.current = null; };
+  }, [scope]);
+  const [resolvedScope, setResolvedScope] = useState<object | null>(null);
   const [task, setTask] = useState<Task | null>(null);
   const [code, setCode] = useState('');
   // Lazy initializer, not an effect: renderers like OrderingRenderer seed a
@@ -60,11 +67,16 @@ export function useTaskData(taskId?: string) {
   const [draftSavedAt, setDraftSavedAt] = useState<Date | null>(null);
 
   const refreshHistory = useCallback((tid: number) => {
-    submissionsApi.list(tid).then(({ data }) => setHistory(data));
-  }, []);
+    if (activeScope.current !== scope) return;
+    submissionsApi.list(tid).then(({ data }) => {
+      if (activeScope.current === scope) setHistory(data);
+    }).catch(() => {});
+  }, [scope]);
 
   const refreshHints = useCallback((tid: number) => {
+    if (activeScope.current !== scope) return;
     progressApi.getHints(tid).then(({ data }) => {
+      if (activeScope.current !== scope) return;
       setHints((prev) => {
         // Автоматически показываем подсказки если появились новые
         if (data.length > prev.length && data.length > 0) {
@@ -73,7 +85,7 @@ export function useTaskData(taskId?: string) {
         return data;
       });
     }).catch(() => {});
-  }, []);
+  }, [scope]);
 
   const handleSetCode = useCallback((newCode: string) => {
     setCode(newCode);
@@ -124,22 +136,24 @@ export function useTaskData(taskId?: string) {
   }, [taskId, userId]);
 
   useEffect(() => {
-    if (!taskId) {
-      setLoading(false);
-      return;
-    }
-
+    let cancelled = false;
+    const isCurrent = () => !cancelled && activeScope.current === scope;
     const id = Number(taskId);
-    if (Number.isNaN(id)) {
+    setTask(null);
+    setHistory([]);
+    setHints([]);
+    setShowHints(false);
+    setErrorStatus(null);
+    if (!taskId || !Number.isSafeInteger(id) || id <= 0) {
+      setResolvedScope(scope);
       setLoading(false);
       return;
     }
-
     setLoading(true);
-    setErrorStatus(null);
 
     tasksApi.get(id)
       .then(({ data }) => {
+        if (!isCurrent()) return;
         setTask(data);
         try {
           const key = storageKey(userId, id);
@@ -159,25 +173,32 @@ export function useTaskData(taskId?: string) {
         }
       })
       .catch((error: { response?: { status?: number } }) => {
+        if (!isCurrent()) return;
         setTask(null);
         setErrorStatus(error.response?.status ?? null);
       })
-      .finally(() => setLoading(false));
+      .finally(() => {
+        if (!isCurrent()) return;
+        setResolvedScope(scope);
+        setLoading(false);
+      });
 
     refreshHistory(id);
     refreshHints(id);
-  }, [taskId, userId, isGuest, refreshHistory, refreshHints]);
+    return () => { cancelled = true; };
+  }, [taskId, userId, isGuest, scope, refreshHistory, refreshHints]);
 
+  const visible = resolvedScope === scope;
   return {
-    task,
+    task: visible ? task : null,
     code,
     setCode: handleSetCode,
     interactiveAnswer,
     setInteractiveAnswer,
-    history,
-    hints,
-    loading,
-    errorStatus,
+    history: visible ? history : [],
+    hints: visible ? hints : [],
+    loading: loading || !visible,
+    errorStatus: visible ? errorStatus : null,
     showHints,
     setShowHints,
     refreshHistory,

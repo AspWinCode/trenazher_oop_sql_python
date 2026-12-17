@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { authApi, guestApi } from '../api';
 import { useAuthStore } from '../store/auth';
+import { safeTaskReturnPath } from '../services/taskAccess';
 
 export default function LoginPage() {
   const [login, setLogin] = useState('');
@@ -12,6 +13,8 @@ export default function LoginPage() {
   const [guestLoading, setGuestLoading] = useState(false);
   const { setAuth } = useAuthStore();
   const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const next = safeTaskReturnPath(params.get('next'));
 
   useEffect(() => {
     guestApi.getConfig()
@@ -26,7 +29,7 @@ export default function LoginPage() {
     try {
       const { data } = await authApi.login(login, password);
       setAuth(data.token, data.refresh_token, data.user);
-      navigate('/');
+      navigate(next ?? '/', { replace: true });
     } catch (err: any) {
       setError(err.response?.data?.detail || 'Ошибка входа');
     } finally {
@@ -60,6 +63,12 @@ export default function LoginPage() {
           <h1 className="text-2xl font-bold text-dark-900">ITPractikum</h1>
           <p className="text-surface-300 mt-1">Платформа для обучения</p>
         </div>
+        {next && (
+          <p role="status" className="mb-4 text-sm text-surface-600">
+            {params.get('reason') === 'session-ended' ? 'Сессия завершилась. ' : ''}
+            Войдите снова, чтобы вернуться к заданию. Если обычно входите через учебную платформу, откройте тренажёр из исходного урока.
+          </p>
+        )}
         <form onSubmit={handleSubmit} className="card space-y-5">
           <div>
             <label className="block text-sm font-medium text-dark-700 mb-1.5">Логин</label>

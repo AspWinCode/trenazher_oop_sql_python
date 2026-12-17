@@ -10,9 +10,12 @@ import TestResultCard from '../components/TestResultCard';
 import ExerciseRenderer from '../features/interactive/renderer/ExerciseRenderer';
 import { useSubmissionWatcher } from '../features/task/hooks/useSubmissionWatcher';
 import { useTaskData } from '../features/task/hooks/useTaskData';
+import { useAuthStore } from '../store/auth';
+import TaskAccessNotice from '../components/TaskAccessNotice';
 
 export default function TaskPage() {
   const { taskId } = useParams<{ taskId: string }>();
+  const isGuest = useAuthStore((s) => s.user?.is_guest ?? false);
   const [courseContext, setCourseContext] = useState<TaskCourseContext[]>([]);
 
   useEffect(() => {
@@ -70,14 +73,7 @@ export default function TaskPage() {
   }, [code, setCode]);
 
   if (loading) return <div className="text-center py-20 text-surface-300">Загрузка...</div>;
-  if (!task) {
-    const message = errorStatus === 403
-      ? 'У вас нет доступа к этому курсу. Откройте его через учебную платформу.'
-      : errorStatus === 404
-        ? 'Задача недоступна: она удалена, не опубликована или больше не входит в курс.'
-        : 'Не удалось загрузить задачу. Проверьте подключение и повторите попытку.';
-    return <div className="text-center py-20 px-6 text-red-500">{message}</div>;
-  }
+  if (!task) return <TaskAccessNotice status={errorStatus} isGuest={isGuest} />;
 
   const langMap: Record<string, string> = { sql_query: 'sql', cpp_io: 'cpp', js_io: 'javascript' };
   const lang = langMap[task.task_type] || 'python';

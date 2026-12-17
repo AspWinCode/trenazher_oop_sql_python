@@ -16,6 +16,7 @@ import TestResultCard from '../components/TestResultCard';
 import PaymentModal from '../components/PaymentModal';
 import PaymentInlinePage from '../components/PaymentInlinePage';
 import { useTaskData } from '../features/task/hooks/useTaskData';
+import TaskAccessNotice from '../components/TaskAccessNotice';
 import { useSubmissionWatcher } from '../features/task/hooks/useSubmissionWatcher';
 import ExerciseRenderer from '../features/interactive/renderer/ExerciseRenderer';
 import { useCourseLearnStore, type CourseSidebarItem } from '../store/courseLearn';
@@ -155,14 +156,7 @@ function TaskSolver({
         Загрузка задачи...
       </div>
     );
-  if (!task) {
-    const message = errorStatus === 403
-      ? 'У вас нет доступа к этому курсу. Откройте его через учебную платформу.'
-      : errorStatus === 404
-        ? 'Задача недоступна: она удалена, не опубликована или больше не входит в курс.'
-        : 'Не удалось загрузить задачу. Проверьте подключение и повторите попытку.';
-    return <div className="flex items-center justify-center h-full text-center text-red-500 px-6">{message}</div>;
-  }
+  if (!task) return <TaskAccessNotice status={errorStatus} isGuest={Boolean(isGuest)} fullHeight />;
 
   const langMap: Record<string, string> = { sql_query: 'sql', cpp_io: 'cpp', js_io: 'javascript' };
   const lang = langMap[task.task_type] || 'python';
@@ -473,6 +467,8 @@ function TaskSolver({
 export default function CourseLearnPage() {
   const { courseId } = useParams<{ courseId: string }>();
   const isGuest = useAuthStore((s) => s.user?.is_guest ?? false);
+  const userId = useAuthStore((s) => s.user?.id);
+  const [deniedCourse, setDeniedCourse] = useState<number | null>(null);
   const [searchParams, setSearchParams] = useSearchParams();
   const [reloadTrigger, setReloadTrigger] = useState(0);
   const [showPaymentModal, setShowPaymentModal] = useState(false);
@@ -503,8 +499,16 @@ export default function CourseLearnPage() {
     if (!courseId) return;
     const id = Number(courseId);
 
-    Promise.all([coursesApi.get(id), courseStudentApi.getTree(id)])
+    let cancelled = false;
+    setDeniedCourse(null);
+    const treeRequest = courseStudentApi.getTree(id).catch((error: { response?: { status?: number } }) => {
+      if (!cancelled && error.response?.status === 403) setDeniedCourse(id);
+      throw error;
+    });
+
+    Promise.all([coursesApi.get(id), treeRequest])
       .then(async ([cRes, tRes]) => {
+        if (cancelled) return;
         const course = cRes.data;
         const tree: CourseNodeTree[] = tRes.data;
         const allNodeIds = collectNodeIds(tree);
@@ -542,6 +546,7 @@ export default function CourseLearnPage() {
         const taskItems = items.filter((i) => i.kind === 'task');
         const completed = taskItems.filter((i) => i.status === 'completed').length;
 
+        if (cancelled) return;
         setCourseData(id, course.title, items, completed, taskItems.length, course.price ?? null);
 
         // Авто-выбор первой задачи (только при первой загрузке)
@@ -549,9 +554,10 @@ export default function CourseLearnPage() {
           setSearchParams({ task: String(taskItems[0].taskId) }, { replace: true });
         }
       })
-      .catch(console.error);
+      .catch((error) => { if (!cancelled) console.error(error); });
+    return () => { cancelled = true; };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [courseId, reloadTrigger]);
+  }, [courseId, reloadTrigger, userId, isGuest]);
 
   // Синхронизируем выбранную задачу со store
   useEffect(() => {
@@ -609,7 +615,9 @@ export default function CourseLearnPage() {
 
   return (
     <div className="sf-task-viewport -mx-4 -my-4 sm:-mx-6 sm:-my-6 lg:-mx-8 lg:-my-8 overflow-hidden bg-surface-50 h-[calc(100vh-3.5rem)] md:h-screen">
-      {selectedTaskId && selectedLocked ? (
+      {deniedCourse === Number(courseId) ? (
+        <TaskAccessNotice status={403} isGuest={isGuest} fullHeight />
+      ) : selectedTaskId && selectedLocked ? (
         <PaymentInlinePage courses={allCourses} />
       ) : selectedTaskId ? (
         <TaskSolver
