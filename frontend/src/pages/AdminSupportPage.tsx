@@ -2,12 +2,65 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { supportApi } from '../api';
 import { useAuthStore } from '../store/auth';
 import { SupportSocketClient } from '../services/realtime/supportSocket';
-import type { AdminSupportThread, AdminSupportThreadDetail } from '../types';
+import type { AdminSupportThread, AdminSupportThreadDetail, SupportAttachment } from '../types';
 
 const REFRESH_MS = 20_000;
 
 function threadName(t: { user_full_name: string | null; user_login: string }) {
   return t.user_full_name || t.user_login;
+}
+
+function SupportImageViewer({ attachment, onClose }: { attachment: SupportAttachment; onClose: () => void }) {
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const [originalSize, setOriginalSize] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (dialog && !dialog.open) {
+      dialog.showModal();
+      closeRef.current?.focus();
+    }
+  }, []);
+
+  return (
+    <dialog
+      ref={dialogRef}
+      aria-label="Просмотр изображения"
+      onClose={onClose}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) dialogRef.current?.close();
+      }}
+      className="m-auto w-[96vw] max-w-7xl overflow-hidden rounded-xl bg-white p-0 text-dark-900 backdrop:bg-black/75"
+    >
+      <div className="flex items-center justify-between gap-2 border-b border-surface-200 p-3">
+        <span className="min-w-0 flex-1 truncate text-sm" title={attachment.name}>{attachment.name}</span>
+        {!failed && (
+          <button type="button" className="rounded border border-surface-300 px-2 py-1 text-sm"
+            onClick={() => setOriginalSize((value) => !value)}>
+            {originalSize ? 'По размеру окна' : 'Исходный размер'}
+          </button>
+        )}
+        <button type="button" ref={closeRef} className="rounded border border-surface-300 px-2 py-1 text-sm"
+          onClick={() => dialogRef.current?.close()}>
+          Закрыть
+        </button>
+      </div>
+      <div className="max-h-[78dvh] overflow-auto bg-surface-50 p-2">
+        {failed ? (
+          <p role="status" className="p-4 text-sm">Не удалось открыть изображение.</p>
+        ) : (
+          <img
+            src={attachment.data_url}
+            alt={attachment.name}
+            onError={() => setFailed(true)}
+            className={originalSize ? 'block max-w-none' : 'mx-auto block max-h-[73dvh] max-w-full object-contain'}
+          />
+        )}
+      </div>
+    </dialog>
+  );
 }
 
 export default function AdminSupportPage() {
@@ -16,6 +69,7 @@ export default function AdminSupportPage() {
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [detail, setDetail] = useState<AdminSupportThreadDetail | null>(null);
   const [draft, setDraft] = useState('');
+  const [preview, setPreview] = useState<SupportAttachment | null>(null);
   const [sending, setSending] = useState(false);
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const selectedRef = useRef<number | null>(null);
@@ -85,10 +139,11 @@ export default function AdminSupportPage() {
 
   return (
     <div>
+      {preview && <SupportImageViewer attachment={preview} onClose={() => setPreview(null)} />}
       <h1 className="text-2xl font-bold text-dark-900 mb-4">Поддержка</h1>
-      <div className="flex gap-4 h-[calc(100vh-12rem)]">
+      <div className="flex h-[calc(100dvh-8rem)] flex-col gap-3 sm:h-[calc(100vh-12rem)] sm:flex-row sm:gap-4">
         {/* Список тредов */}
-        <div className="w-80 shrink-0 bg-white rounded-2xl border border-surface-200 overflow-y-auto">
+        <div className="max-h-[28dvh] w-full shrink-0 overflow-y-auto rounded-2xl border border-surface-200 bg-white sm:max-h-none sm:w-64 lg:w-80">
           {threads.length === 0 && (
             <div className="text-center text-surface-400 text-sm py-10">Обращений пока нет</div>
           )}
@@ -115,7 +170,7 @@ export default function AdminSupportPage() {
         </div>
 
         {/* Детали треда */}
-        <div className="flex-1 bg-white rounded-2xl border border-surface-200 flex flex-col overflow-hidden">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-surface-200 bg-white">
           {!detail ? (
             <div className="flex-1 flex items-center justify-center text-surface-400 text-sm">
               Выберите обращение слева
@@ -147,10 +202,17 @@ export default function AdminSupportPage() {
                           : 'bg-white text-dark-800 border border-surface-200 rounded-bl-sm'
                       }`}
                     >
-                      {m.attachments?.map((attachment) => (
-                        <a key={`${m.id}-${attachment.name}`} href={attachment.data_url} target="_blank" rel="noreferrer" className="block mb-2 last:mb-0">
+                      {m.attachments?.map((attachment, index) => (
+                        <button
+                          key={`${m.id}-${index}`}
+                          type="button"
+                          aria-label={`Открыть изображение: ${attachment.name}`}
+                          aria-haspopup="dialog"
+                          onClick={() => setPreview(attachment)}
+                          className="mb-2 block max-w-full cursor-zoom-in rounded-lg text-left last:mb-0"
+                        >
                           <img src={attachment.data_url} alt={attachment.name} className="max-w-full max-h-64 rounded-lg object-contain" />
-                        </a>
+                        </button>
                       ))}
                       {m.body && <div>{m.body}</div>}
                     </div>
